@@ -4,7 +4,7 @@ A pixel-art, physics-based siege roguelite. Fling creatures from a slingshot, ex
 
 ## Play
 
-Open [`index.html`](index.html) in a modern browser with WebGL2 and hardware acceleration enabled. No build step, account, or backend is required. The standalone HTML bundles the game and its assets (approximately 14.6 MB). For local HTTP hosting, run `python -m http.server 8000` in the repository and visit `http://localhost:8000`.
+Serve this repository over HTTP and open the game in a modern browser with WebGL2 and hardware acceleration enabled. No build step, account, or backend is required. Run `python -m http.server 8000` and visit `http://localhost:8000`. The browser loader reconstructs the original 14.6 MB HTML from 19 exact source parts and checks its integrity. For a directly openable offline file, run `python assemble.py` and open `Slingshot-Siege-Standalone.html`.
 
 A hosted play link will be added once deployment is published. The repository is prepared for static hosting, including GitHub Pages; it is not yet deployed.
 
@@ -57,12 +57,14 @@ Progress, settings, unlocked creatures, campaign checkpoints and run history are
 ## Repository structure
 
 ```text
-index.html  # Complete original game plus Expanded, Conquest and Siege Master layers
-README.md   # Documentation
-.nojekyll   # Static hosting marker
+index.html   # Static browser loader with integrity verification
+game-parts/  # Exact original standalone HTML, stored in 19 parts
+assemble.py  # Rebuild and verify the original standalone HTML
+README.md    # Documentation
+.nojekyll    # Static hosting marker
 ```
 
-The game is built with HTML, CSS, JavaScript and an embedded WebGL rendering/physics stack. Assets are embedded in the standalone page, so no dependency installation is required. The current release intentionally preserves the original single-file implementation.
+The game is built with HTML, CSS, JavaScript and an embedded WebGL rendering/physics stack. Assets are embedded in the standalone page, so no dependency installation is required. The original single-file implementation is preserved byte-for-byte in the parts. The split is solely a transport workaround for the repository connector. The complete SHA-256 is `52a1373f2d26ad0854360d070fb35f16ba758fa4705fe38aeec8c33ef1daa436`.
 
 ## Deployment
 
