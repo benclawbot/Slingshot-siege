@@ -1,5 +1,8 @@
 # Slingshot Siege — Siege Master Edition
 
+![Slingshot Siege · Project House](assets/project-house-cover.webp)
+
+
 A pixel-art, physics-based siege roguelite. Fling creatures from a slingshot, exploit material weaknesses, collapse fortresses, defeat guards and build a stronger squad between battles.
 
 ## Play
