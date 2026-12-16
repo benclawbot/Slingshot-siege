@@ -7,7 +7,7 @@ A pixel-art, physics-based siege roguelite. Fling creatures from a slingshot, ex
 
 ## Play
 
-Serve this repository over HTTP and open the game in a modern browser with WebGL2 and hardware acceleration enabled. No build step, account, or backend is required. Run `python -m http.server 8000` and visit `http://localhost:8000`. The browser loader reconstructs the original 14.6 MB HTML from 19 exact source parts and checks its integrity. For a directly openable offline file, run `python assemble.py` and open `Slingshot-Siege-Standalone.html`.
+Serve this repository over HTTP and open the game in a modern browser with WebGL2 and hardware acceleration enabled. No build step, account, or backend is required. Run `python -m http.server 8000` and visit `http://localhost:8000`. The browser loader reconstructs the 14.6 MB HTML from 19 source parts. Requests time out after 15 seconds; only missing or invalid files are retried, twice automatically and then on request. The loader checks byte lengths and, when Web Crypto is available, SHA-256 digests. For a directly openable offline file, run `python assemble.py` and open `Slingshot-Siege-Standalone.html`.
 
 A hosted play link will be added once deployment is published. The repository is prepared for static hosting, including GitHub Pages; it is not yet deployed.
 
@@ -55,19 +55,19 @@ Browser fullscreen security policies may prevent automatic entry, particularly i
 
 ## Data and privacy
 
-Progress, settings, unlocked creatures, campaign checkpoints and run history are stored locally in the browser. Clearing site data can erase this progress. Saves resume from floor checkpoints, not mid-shot. Daily challenges are intended to use consistent seeded conditions; cross-device physics determinism has not been verified. Cloud saves, accounts, online multiplayer and a community level server are not implemented.
+Progress, settings, unlocked creatures, campaign checkpoints and run history are stored locally in the browser. Clearing site data can erase this progress. Saves resume from floor checkpoints, not mid-shot. Restart uses this run’s floor-start snapshot even when a second tab has saved a different run. A failed save shows a warning: restarting still works in that tab, but reloading cannot restore unsaved progress. Daily challenges are intended to use consistent seeded conditions; cross-device physics determinism has not been verified. Cloud saves, accounts, online multiplayer and a community level server are not implemented.
 
 ## Repository structure
 
 ```text
 index.html   # Static browser loader with integrity verification
-game-parts/  # Exact original standalone HTML, stored in 19 parts
-assemble.py  # Rebuild and verify the original standalone HTML
+game-parts/  # Playable standalone HTML, stored in 19 parts
+assemble.py  # Rebuild and verify the standalone HTML
 README.md    # Documentation
 .nojekyll    # Static hosting marker
 ```
 
-The game is built with HTML, CSS, JavaScript and an embedded WebGL rendering/physics stack. Assets are embedded in the standalone page, so no dependency installation is required. The original single-file implementation is preserved byte-for-byte in the parts. The split is solely a transport workaround for the repository connector. The complete SHA-256 is `52a1373f2d26ad0854360d070fb35f16ba758fa4705fe38aeec8c33ef1daa436`.
+The game is built with HTML, CSS, JavaScript and an embedded WebGL rendering/physics stack. Assets are embedded in the standalone page, so no dependency installation is required. The executable game logic, including checkpoint recovery, is in the last part. The split is solely a transport workaround for the repository connector. The complete SHA-256 is `9d724112ebbf3b391cab1757b2bbc08667c82dd944bd2d8729a31676b7e9a3a9`.
 
 ## Deployment
 
@@ -75,7 +75,10 @@ For GitHub Pages, create the repository, upload these files to `main`, then open
 
 ## Development and validation
 
-Prior development reported JavaScript syntax checks and simulated tests for input protection, shot cancellation, route selection, checkpoint restoration and run-history deduplication. These checks are not a substitute for end-to-end testing. Live gameplay, actual mobile rendering, physics stability and balancing remain unverified.
+- `python checks/test_assemble.py` verifies valid and tampered files under normal and optimized Python. A failed build leaves the previous standalone file untouched.
+- `node --test checks/*.test.mjs` (Node 20+) exercises the real loader with stalled, corrupt and missing files, and the checkpoint extension with two tabs, failed writes and legacy saves.
+- For browser QA, serve this folder as above and open `/checks/browser-smoke.html` on a **fresh test origin** in a WebGL2 browser. Click **Start smoke test** once. It checks all 19 parts, cancels a synthetic touch drag, progresses to floor 2, reloads, resumes and restarts. The page reports PASS or FAIL and sets `document.body.dataset.result` for a browser runner. Use a fresh browser context per run; it writes test saves and refuses to overwrite existing Slingshot data. Native touch capture and hardware performance still need device checks.
+- After editing a part, update the matching byte count and SHA-256 in the loader, and the joined SHA-256 in the loader, `assemble.py`, and this README.
 
 Before releasing, test title loading, all modes, one-time route selection, between-floor boons, save/resume, floor restart, touch/multitouch, orientation changes, fullscreen, and keyboard/controller behavior. Use a modern browser's developer console to investigate startup and rendering errors.
 

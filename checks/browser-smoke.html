@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>Slingshot Siege • browser smoke check</title>
+<style>
+body {font:16px system-ui;background:#241d39;color:#eee2c7;max-width:1000px;margin:1rem auto}
+button {font:inherit;padding:.5rem 1rem}
+iframe {display:block;width:100%;aspect-ratio:16/9;border:0}
+pre {white-space:pre-wrap}
+</style>
+<h1>Slingshot Siege • startup and recovery</h1>
+<p>Use a fresh test origin. This check creates a local test campaign and refuses to run over existing saves.</p>
+<button id="run">Start smoke test</button>
+<pre id="log" role="status"></pre>
+<iframe title="Test game"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe'),log=document.querySelector('#log'),run=document.querySelector('#run');
+const gameURL=new URL('../index.html?mute',location.href);
+const saveKey='siege.exp.checkpoint';
+const trace=message=>{log.textContent+=message+'\n'};
+function check(value,label){if(!value)throw Error(label);trace('✓ '+label)}
+const doc=()=>frame.contentDocument;
+const game=()=>frame.contentWindow.__game;
+async function until(predicate,label){
+ const deadline=performance.now()+90000;
+ while(!predicate()){
+  const error=doc()?.querySelector('#boot b')?.textContent;
+  if(error?.includes('COULD NOT START'))throw Error(error);
+  if(doc()?.querySelector('#retry')?.hidden===false)throw Error(doc().getElementById('status').textContent);
+  if(performance.now()>deadline)throw Error('Timed out: '+label);
+  await new Promise(resolve=>setTimeout(resolve,60));
+ }
+}
+function click(container,label){
+ const button=Array.from(doc().querySelectorAll(container+' button')).find(b=>b.textContent.trim().startsWith(label));
+ if(!button||button.disabled)throw Error('Missing control: '+label);
+ button.click();
+}
+const title=()=>game()?.state==='title'&&doc().querySelector('#boot.off');
+const ready=()=>game()?.state==='aim'&&game().loaded?.ready;
+run.onclick=async()=>{
+ run.disabled=true;
+ try{
+  const keys=['slingshot-siege.settings','slingshot-siege.best','slingshot-siege.tip',
+   'siege.exp.profile','siege.exp.settings','siege.exp.editor','siege.conquest.v1','siege.master.history.v1',saveKey];
+  if(keys.some(k=>localStorage.getItem(k)!==null))throw Error('Use a fresh test origin with no Slingshot Siege data.');
+  frame.src=gameURL;
+  await until(()=>doc()?.querySelector('#boot'),'assembled HTML');
+  const parts=frame.contentWindow.performance.getEntriesByType('resource')
+   .map(r=>r.name.match(/game-parts\/part-(\d\d)\.txt$/)?.[1]).filter(Boolean);
+  check(new Set(parts).size===19,'19 distinct parts loaded into the game');
+  await until(title,'WebGL title');
+  doc().querySelector('.title .play').click();
+  click('.sx-modal','CAMPAIGN');click('.sx-modal','TREASURE');
+  await until(ready,'first aiming turn');
+  const first=game(),canvas=first.gfx.canvas,b=canvas.getBoundingClientRect();
+  const shots=first.run.shots;
+  function pointer(type,x){
+   canvas.dispatchEvent(new frame.contentWindow.PointerEvent(type,{
+    bubbles:true,cancelable:true,button:0,pointerType:'touch',isPrimary:true,pointerId:71,
+    clientX:b.left+b.width*x,clientY:b.top+b.height*.5
+   }));
+  }
+  // Constructed events have no native pointer ID. Simulate capture only;
+  // aim, move and cancellation still run in the actual production listeners.
+  canvas.setPointerCapture=()=>{};
+  try{
+   pointer('pointerdown',.4);pointer('pointermove',.25);
+   check(first.drag?.pointerId===71,'touch begins a drag');
+   pointer('pointercancel',.25);pointer('pointerup',.25);
+   check(!first.drag&&first.pouch.x===first.rest.x&&first.pouch.y===first.rest.y&&first.run.shots===shots,'cancel resets aim without a shot');
+  }finally{delete canvas.setPointerCapture}
+  // Use the engine's normal floor transition, not an injected save.
+  first.startFloor(1);
+  await until(ready,'second floor');
+  const checkpoint=JSON.parse(localStorage.getItem(saveKey));
+  check(checkpoint?.run.floor===1&&checkpoint.run.sxRunId&&checkpoint.run.sxRouteChoice==='treasure','floor 2, route and run identity saved');
+  frame.contentWindow.location.reload();
+  await until(()=>game()!==first&&title(),'reloaded title');
+  click('.title','RESUME SAVED RUN');
+  await until(ready,'resumed aiming turn');
+  const r=game().run;
+  check(r.floor===checkpoint.run.floor&&r.sxRunId===checkpoint.run.sxRunId&&
+    r.gold===checkpoint.run.gold&&r.sxRouteChoice===checkpoint.run.sxRouteChoice&&
+    JSON.stringify(r.deck)===JSON.stringify(checkpoint.run.deck),'resume restores the exact floor, run, route, gold and deck');
+  game().togglePause();
+  click('.pauseov','RESTART FLOOR');click('.sm-modal','Restart floor');
+  await until(ready,'restarted floor');
+  check(game().run!==r&&game().run.sxRunId===r.sxRunId&&game().run.gold===r.gold,'restart restores without awarding the treasure bonus twice');
+  document.body.dataset.result='pass';trace('PASS');
+ }catch(error){document.body.dataset.result='fail';trace('FAIL: '+error.message)}
+};
+</script>
+</html>

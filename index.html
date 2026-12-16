@@ -2,5 +2,134 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Slingshot Siege — Siege Master Edition</title>
 <style>body{margin:0;background:#211c35;color:#f8e6b8;font:16px system-ui;display:grid;min-height:100vh;place-items:center;text-align:center}main{padding:24px;max-width:32rem}progress{width:100%;accent-color:#c3a668}button{padding:12px 20px;font:inherit}</style></head><body><main><h1>Slingshot Siege</h1><p>Siege Master Edition</p><progress id="progress" value="0" max="19"></progress><p id="status" role="status">Loading game assets…</p><button id="retry" hidden>Retry</button><noscript>JavaScript is required to play.</noscript></main>
 <script>
-(async()=>{const status=document.getElementById('status'),progress=document.getElementById('progress'),retry=document.getElementById('retry');retry.onclick=()=>location.reload();try{let done=0;const parts=await Promise.all(Array.from({length:19},async(_,i)=>{const response=await fetch('game-parts/part-'+String(i).padStart(2,'0')+'.txt');if(!response.ok)throw new Error('Asset '+i+': HTTP '+response.status);const part=await response.text();progress.value=++done;status.textContent='Loading '+done+' / 19…';return part}));const html=parts.join('');const bytes=new TextEncoder().encode(html);if(bytes.length!==14646018)throw new Error('Game file size mismatch');if(globalThis.crypto?.subtle){const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(digest!=='52a1373f2d26ad0854360d070fb35f16ba758fa4705fe38aeec8c33ef1daa436')throw new Error('Game integrity check failed')}document.open();document.write(html);document.close()}catch(e){status.textContent='Unable to start: '+e.message;retry.hidden=false}})();
+(async()=>{
+ const status=document.getElementById('status'),progress=document.getElementById('progress'),retry=document.getElementById('retry');
+ const manifest=[
+ [
+  800002,
+  "004eaf2cae4f3f6d443c5210aab1a96d346634e1314b8d8a4da728e7b5dbcb74"
+ ],
+ [
+  800000,
+  "2eb0e2ab967c1541b803054c36ee0aceb6552a99e7ded029c2984977c9e39433"
+ ],
+ [
+  800000,
+  "a77365cd200ae7bb6532431df68fa33ad6112d03b13f261a51cb510e84cd4d06"
+ ],
+ [
+  800000,
+  "2c927cc17b18cd84fafe0c7829b30eba6afdfe02ba7a89c7de56efaee8a0b0ac"
+ ],
+ [
+  800000,
+  "a25ed6a62176651553684e7ba5adab2b3033506d4482b04cb880b578ec78ab8d"
+ ],
+ [
+  800000,
+  "f562ef117094ed1f297f08476a75ed60deaa818f683772a260a1263f57abd139"
+ ],
+ [
+  800000,
+  "51e37d3e9b7a5b0f7d328be671ea2833f11f0e6f5a582d7eae372a7145d4e8f5"
+ ],
+ [
+  800000,
+  "18c2a2021d689c7633440bbea0b335ae83e9f0e2e4f7c5cde1c933e348bbd5c5"
+ ],
+ [
+  800000,
+  "71dcf9dd90cdc7e2e0004d34250e555d7524025d830af6c918618bad4e181376"
+ ],
+ [
+  800000,
+  "28849dbaee0edf73dc67db69b48a81ce33500f97ac95e9c0e4fe16c472ad3395"
+ ],
+ [
+  800000,
+  "65b482f3ecec394e5a1b659b3bbffbc46c9e63682e5db74d90b40e025436bb0d"
+ ],
+ [
+  800000,
+  "9d0a98a46d584af89a86500145cfa27ba0f13a6259e146a5cc09ba8fd999b672"
+ ],
+ [
+  800000,
+  "a7d0c1b873ad63f87bbda01cb6e7c7e5fd27235a99c229bda688a6da30f32640"
+ ],
+ [
+  800000,
+  "2828fc10523aadc6c383de5d438d1eb80ab73df699039fd1bb9dd7d512acc3a3"
+ ],
+ [
+  800000,
+  "52a9d4ae521c5661367212984a58e25858e23d141ee63bc6acd161f3e12062a9"
+ ],
+ [
+  800000,
+  "ca6916cdbfbd31662469587555591db9722e1712f4649e897e6a0527b0076565"
+ ],
+ [
+  800000,
+  "01ec86f77aee8e72e2d00f03a7b894688a18ff91f44b9f0e1878b07733d2f818"
+ ],
+ [
+  800000,
+  "1e26ff71ec891db32f87ec1b26157e14d55b737e2f0273c4f025fb0c84be1858"
+ ],
+ [
+  248049,
+  "43734b89da6d689e7b748b71a700d56b41726a95b1874d801c20a8f78d3366b1"
+ ]
+];
+ const expected='9d724112ebbf3b391cab1757b2bbc08667c82dd944bd2d8729a31676b7e9a3a9';
+ const parts=new Array(manifest.length),maxAttempts=3;
+ const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ let loading=false,done=0;
+
+ async function readPart(i,attempt){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try{
+   const response=await fetch('game-parts/part-'+String(i).padStart(2,'0')+'.txt',{
+    signal:controller.signal,cache:attempt?'reload':'default'
+   });
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   const [length,sha]=manifest[i];
+   if(bytes.length!==length||(globalThis.crypto?.subtle&&await digest(bytes)!==sha))
+    throw Error('File did not pass integrity verification');
+   parts[i]=bytes;
+   progress.value=++done;
+   status.textContent='Loading '+done+' / '+parts.length+'…';
+  }finally{clearTimeout(timer)}
+ }
+ async function load(){
+  if(loading)return;
+  loading=true;retry.hidden=true;
+  try{
+   for(let attempt=0;attempt<maxAttempts&&done<parts.length;attempt++){
+    if(attempt){
+     status.textContent='Retrying '+(parts.length-done)+' missing file(s) · '+attempt+' / '+(maxAttempts-1);
+     await new Promise(resolve=>setTimeout(resolve,500*attempt));
+    }
+    await Promise.allSettled(manifest.map((_,i)=>parts[i]?null:readPart(i,attempt)));
+   }
+   if(done!==parts.length)throw Error((parts.length-done)+' file(s) missing. Check your connection and retry.');
+   const bytes=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));
+   let offset=0;
+   for(const part of parts){bytes.set(part,offset);offset+=part.length}
+   if(globalThis.crypto?.subtle&&await digest(bytes)!==expected)
+    throw Error('Game integrity check failed. Reload for an updated manifest.');
+   const html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   document.open();document.write(html);document.close();
+  }catch(e){
+   status.textContent='Unable to start: '+e.message;
+   retry.hidden=done===parts.length;
+   loading=false;
+  }
+ }
+ retry.onclick=load;
+ await load();
+})();
 </script></body></html>
